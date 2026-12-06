@@ -6,6 +6,7 @@ use sizehound_core::forensics::DeletedFile;
 use sizehound_core::kinds::ExtensionTotal;
 use sizehound_core::{Backend, Flags, NodeId, Scan, Tree, format};
 use std::io::{self, Write};
+use std::path::Path;
 
 /// A horizontal bar `width` cells wide, with eighth-of-a-cell resolution.
 pub(crate) fn bar(fraction: f64, width: usize) -> String {
@@ -38,6 +39,17 @@ pub(crate) fn notes(tree: &Tree, id: NodeId) -> &'static str {
         "hard link"
     } else {
         ""
+    }
+}
+
+/// A node's path, starting the way the user wrote it: scanning `.` lists
+/// `src/main.rs`, scanning `/srv` lists `/srv/src/main.rs`.
+fn shown(tree: &Tree, id: NodeId, given: &Path) -> String {
+    let full = tree.path(id);
+    match full.strip_prefix(tree.root_path()) {
+        Ok(inside) if given == Path::new(".") => format::path(inside),
+        Ok(inside) => format::path(&given.join(inside)),
+        Err(_) => format::path(&full),
     }
 }
 
@@ -114,12 +126,17 @@ pub(crate) fn entries_json(tree: &Tree, ids: &[NodeId]) -> Result<(), serde_json
     json(&ids.iter().map(|&id| Entry::new(tree, id)).collect::<Vec<_>>())
 }
 
-pub(crate) fn entries(out: &mut impl Write, tree: &Tree, ids: &[NodeId]) -> io::Result<()> {
+pub(crate) fn entries(
+    out: &mut impl Write,
+    tree: &Tree,
+    ids: &[NodeId],
+    given: &Path,
+) -> io::Result<()> {
     let total = tree.alloc(0);
     for &id in ids {
         let fraction = share(tree.alloc(id), total);
         let slash = if tree.is_dir(id) { std::path::MAIN_SEPARATOR_STR } else { "" };
-        let path = format::path(&tree.path(id));
+        let path = shown(tree, id, given);
         let note = match notes(tree, id) {
             "" => String::new(),
             note => format!("  [{note}]"),
@@ -213,6 +230,7 @@ pub(crate) fn dupes(
     tree: &Tree,
     report: &DupeReport,
     limit: usize,
+    given: &Path,
 ) -> io::Result<()> {
     for group in report.groups.iter().take(limit) {
         writeln!(
@@ -223,7 +241,7 @@ pub(crate) fn dupes(
             format::bytes(group.size),
         )?;
         for &f in &group.files {
-            writeln!(out, "  {}  {}", format::date(tree.mtime(f)), format::path(&tree.path(f)))?;
+            writeln!(out, "  {}  {}", format::date(tree.mtime(f)), shown(tree, f, given))?;
         }
         writeln!(out)?;
     }

@@ -38,6 +38,22 @@ fn top_lists_the_largest_first() {
 }
 
 #[test]
+fn paths_start_the_way_the_user_wrote_them() {
+    let tmp = sample();
+    let listed = |path: &str| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sizehound"));
+        let output = command.current_dir(tmp.path()).args(["find", "copy", "--in", path]).output();
+        let text = String::from_utf8(output.unwrap().stdout).unwrap();
+        text.lines().next().unwrap().split_whitespace().last().unwrap().to_owned()
+    };
+    let path = |parts: &[&str]| parts.join(std::path::MAIN_SEPARATOR_STR);
+    assert_eq!(listed("."), path(&["sub", "copy.mkv"]));
+    assert_eq!(listed("sub"), path(&["sub", "copy.mkv"]));
+    let absolute = tmp.path().join("sub");
+    assert_eq!(listed(absolute.to_str().unwrap()), absolute.join("copy.mkv").to_str().unwrap());
+}
+
+#[test]
 fn find_behaves_like_grep() {
     let tmp = sample();
     let hit = run(&["find", "NOTE", "--in"], tmp.path());

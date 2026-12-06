@@ -28,18 +28,19 @@ pub(crate) fn run(args: Args) -> Outcome {
             let ids = largest(&scan.tree, dirs, limit);
             match format.json {
                 true => output::entries_json(&scan.tree, &ids)?,
-                false => output::entries(&mut out, &scan.tree, &ids)?,
+                false => output::entries(&mut out, &scan.tree, &ids, &target.path)?,
             }
         }
         Command::Find { query, path, limit, format, scan } => {
             // Complain about a bad query before spending time on a scan.
             let query = Query::parse(&query.join(" "), now())?;
-            let scan = scan_target(&Target { path, scan })?;
+            let target = Target { path, scan };
+            let scan = scan_target(&target)?;
             let hits = query.run(&scan.tree, limit);
             if format.json {
                 output::entries_json(&scan.tree, &hits.nodes)?;
             } else {
-                output::entries(&mut out, &scan.tree, &hits.nodes)?;
+                output::entries(&mut out, &scan.tree, &hits.nodes, &target.path)?;
                 let shown = hits.nodes.len() as u64;
                 let total = format::plural(hits.total, "match", "matches");
                 let bytes = format::bytes(hits.bytes);
@@ -73,7 +74,7 @@ pub(crate) fn run(args: Args) -> Outcome {
             let report = dupes::find(&scan.tree, &DupeOptions { min_size, threads });
             match format.json {
                 true => output::dupes_json(&scan.tree, &report, limit)?,
-                false => output::dupes(&mut out, &scan.tree, &report, limit)?,
+                false => output::dupes(&mut out, &scan.tree, &report, limit, &target.path)?,
             }
         }
         Command::Deleted { source, limit, format } => {
@@ -128,7 +129,7 @@ fn browse(target: Target) -> Outcome {
         let mut out = BufWriter::new(io::stdout().lock());
         let mut children = scan.tree.children_by_alloc(0);
         children.truncate(100);
-        output::entries(&mut out, &scan.tree, &children)?;
+        output::entries(&mut out, &scan.tree, &children, &target.path)?;
         out.flush()?;
         return Ok(ExitCode::SUCCESS);
     }
