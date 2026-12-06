@@ -55,11 +55,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: sudo apt-get update && sudo apt-get install -y ntfs-3g
+      - run: sudo apt-get update && sudo apt-get install -y ntfs-3g tmux
       - run: cargo build --release --locked
       - run: ci/ntfs-linux.sh target/release/sizehound
       - name: Drive the interactive browser
-        run: python3 ci/tui_smoke.py target/release/sizehound .
+        run: ci/tui.sh target/release/sizehound .
       - name: Totals match du
         run: |
           ours=$(target/release/sizehound . --backend walk 2>&1 >/dev/null | head -1)
