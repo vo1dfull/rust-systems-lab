@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   windows:
     runs-on: windows-latest
@@ -20,18 +24,21 @@ jobs:
       - name: Whole system drive
         shell: pwsh
         run: |
-          $s = "$PWD\target\release\sizehound.exe"
-          & $s top C:\ -n 0 --backend mft
-          & $s top C:\ -n 0 --backend walk
-          hyperfine --warmup 1 --runs 5 --ignore-failure --export-markdown c.md `
-            -n 'sizehound (file table)' "$s top C:\ -n 0 --backend mft" `
-            -n 'sizehound (walk)' "$s top C:\ -n 0 --backend walk" `
-            -n 'dua' 'dua aggregate C:\' `
-            -n 'dust' 'dust -d 0 C:\'
+          $exe = "$PWD\target\release\sizehound.exe"
+          # First scans: nothing about this disk is in memory yet.
+          & $exe top C:\ -n 0 --backend mft
+          & $exe top C:\ -n 0 --backend walk
+          # hyperfine splits commands like a Unix shell, so escape backslashes.
+          $s = $exe.Replace('\', '\\')
+          hyperfine --warmup 1 --runs 3 --ignore-failure --export-markdown c.md `
+            -n 'sizehound (file table)' "$s top C:\\ -n 0 --backend mft" `
+            -n 'sizehound (walk)' "$s top C:\\ -n 0 --backend walk" `
+            -n 'dua' 'dua aggregate C:\\' `
+            -n 'dust' 'dust -d 0 C:\\'
           hyperfine --warmup 1 --runs 5 --ignore-failure --export-markdown win.md `
-            -n 'sizehound (walk)' "$s top C:\Windows -n 0 --backend walk" `
-            -n 'robocopy /L /MT:16' 'robocopy C:\Windows C:\nonexistent /L /E /XJ /MT:16 /NFL /NDL /NJH /NC /NS /NP /R:0 /W:0' `
-            -n 'dir /s' 'cmd /c dir /s /a C:\Windows'
+            -n 'sizehound (walk)' "$s top C:\\Windows -n 0 --backend walk" `
+            -n 'robocopy /L /MT:16' 'robocopy C:\\Windows C:\\nonexistent /L /E /XJ /MT:16 /NFL /NDL /NJH /NC /NS /NP /R:0 /W:0' `
+            -n 'dir /s' 'cmd /c dir /s /a C:\\Windows'
           "## C:\`n" + (Get-Content c.md -Raw) + "`n## C:\Windows`n" + (Get-Content win.md -Raw) >> $env:GITHUB_STEP_SUMMARY
           Get-Content c.md, win.md
 
