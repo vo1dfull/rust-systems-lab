@@ -1,7 +1,7 @@
 //! The engine behind [sizehound](https://github.com/vo1dfull/rust-systems-lab):
 //! scan a disk into a compact in-memory tree, then ask it questions.
 //!
-//! * [`scan`] builds a [`Tree`], either from the NTFS master file table or by
+//! * [`scan()`] builds a [`Tree`], either from the NTFS master file table or by
 //!   walking directories in parallel.
 //! * [`Query`] finds files by name, size, age or kind in milliseconds.
 //! * [`dupes`] finds files with identical contents.

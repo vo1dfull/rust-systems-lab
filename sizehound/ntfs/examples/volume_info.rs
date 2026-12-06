@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! cargo run --release -p sizehound-ntfs --example volume_info -- disk.img
-//! cargo run --release -p sizehound-ntfs --example volume_info -- \.\D:
+//! cargo run --release -p sizehound-ntfs --example volume_info -- \\.\D:
 //! ```
 
 use sizehound_ntfs::{RecordError, Volume};

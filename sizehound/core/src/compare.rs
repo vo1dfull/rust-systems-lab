@@ -8,6 +8,13 @@
 use crate::tree::{Flags, NodeId, Tree};
 use std::collections::HashMap;
 
+/// The smallest difference in disk usage that both sides can express.
+///
+/// Unix reports usage in 512-byte blocks. NTFS keeps small files inside their
+/// MFT record, where they use as little as 8 bytes, and `stat` has to round
+/// that up.
+const BLOCK: u64 = if cfg!(unix) { 512 } else { 1 };
+
 /// One way in which two trees disagree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Difference {
@@ -52,7 +59,7 @@ pub fn compare(first: &Tree, second: &Tree) -> Comparison {
                 }
             } else if first.size(a) != second.size(b) || first.is_dir(a) != second.is_dir(b) {
                 out.differences.push(Difference::Size(a, b));
-            } else if first.alloc(a) != second.alloc(b) {
+            } else if first.alloc(a).div_ceil(BLOCK) != second.alloc(b).div_ceil(BLOCK) {
                 out.differences.push(Difference::Alloc(a, b));
             } else {
                 out.matching += 1;
