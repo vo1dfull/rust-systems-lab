@@ -3,7 +3,7 @@
 //!
 //! * [`scan()`] builds a [`Tree`], either from the NTFS master file table or by
 //!   walking directories in parallel.
-//! * [`Query`] finds files by name, size, age or kind in milliseconds.
+//! * [`Query`] finds files by name, size, age or kind.
 //! * [`dupes`] finds files with identical contents.
 //! * [`treemap`] lays a directory out as nested rectangles.
 //!

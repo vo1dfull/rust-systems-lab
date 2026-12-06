@@ -3,8 +3,9 @@
 //! There is no index to build or keep up to date. All names sit back to back
 //! in one buffer, so the first word of a query is found by running a vectorised
 //! substring search over that buffer, across all cores. Everything else is
-//! checked only on the names that survive. On a few million files that takes
-//! milliseconds, which is fast enough to search again on every key press.
+//! checked only on the names that survive. On a million files a word takes a
+//! few milliseconds. Wildcards and regular expressions have to look at every
+//! name and take some tens, which is still fast enough for every key press.
 
 use crate::format::parse_bytes;
 use crate::kinds::{Kind, extension};
@@ -149,7 +150,10 @@ impl Query {
         // task is negligible, small enough to fit in cache.
         let ranges = parallel::split(tree.len() as u32, 1 << 16);
         let threads = if ranges.len() < 2 { 1 } else { parallel::cpu_threads() };
-        let parts = parallel::map(&ranges, threads, |range| self.run_on(tree, range.clone()));
+        // Threads sharing a `Regex` queue up for its scratch memory on every name.
+        // A clone shares the compiled program but has scratch memory of its own.
+        let parts =
+            parallel::map(&ranges, threads, |range| self.clone().run_on(tree, range.clone()));
 
         let mut hits = Hits::default();
         for (nodes, bytes) in parts {

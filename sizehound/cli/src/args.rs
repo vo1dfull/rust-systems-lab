@@ -8,8 +8,8 @@ use std::path::PathBuf;
     about = "Find out what is eating your disk, fast.",
     long_about = "Find out what is eating your disk, fast.\n\n\
         Without a subcommand, opens an interactive browser. On Windows, run it as \
-        administrator on a whole drive to read the NTFS file table directly, which is \
-        many times faster than listing directories.\n\n\
+        administrator on a whole drive to read the NTFS file table directly. On a large \
+        drive, the first scan is then many times faster than listing directories.\n\n\
         sizehound never modifies or deletes anything.",
     args_conflicts_with_subcommands = true
 )]
