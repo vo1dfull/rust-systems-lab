@@ -1,0 +1,23 @@
+[package]
+name = "sizehound-core"
+description = "Disk scanning, search and duplicate detection behind sizehound"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sizehound-ntfs.workspace = true
+blake3 = { version = "1.8", default-features = false, features = ["std", "pure"] }
+regex = { version = "1.13", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+
+[dev-dependencies]
+sizehound-ntfs = { workspace = true, features = ["testing"] }
+tempfile = "3"
+
+[lints]
+workspace = true
