@@ -8,21 +8,23 @@
 use super::ScanOptions;
 use super::attributes;
 use super::walk::{Listed, Start};
-use crate::tree::Flags;
+use crate::tree::{Flags, bytes_to_path};
 use sizehound_ntfs::filetime_to_unix;
 use std::fs::{File, OpenOptions};
 use std::io;
+use std::os::windows::ffi::OsStrExt;
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::os::windows::io::AsRawHandle;
 use std::path::Path;
 use std::ptr::null_mut;
 use windows_sys::Win32::Foundation::{
-    ERROR_INVALID_PARAMETER, ERROR_NO_MORE_FILES, ERROR_NOT_SUPPORTED,
+    ERROR_INVALID_PARAMETER, ERROR_NO_MORE_FILES, ERROR_NOT_SUPPORTED, GetLastError, NO_ERROR,
+    SetLastError,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_DIRECTORY, FILE_FLAG_BACKUP_SEMANTICS, FILE_LIST_DIRECTORY, FILE_SHARE_DELETE,
-    FILE_SHARE_READ, FILE_SHARE_WRITE, FileIdExtdDirectoryInfo, GetFileInformationByHandleEx,
-    GetVolumeInformationByHandleW, SYNCHRONIZE,
+    FILE_SHARE_READ, FILE_SHARE_WRITE, FileIdExtdDirectoryInfo, GetCompressedFileSizeW,
+    GetFileInformationByHandleEx, GetVolumeInformationByHandleW, INVALID_FILE_SIZE, SYNCHRONIZE,
 };
 
 /// Big enough for several hundred entries, small enough to stay in L2 cache.
@@ -102,7 +104,7 @@ impl Lister {
                 };
             }
             first = false;
-            self.parse(sink);
+            self.parse(path, sink);
         }
     }
 
@@ -124,7 +126,7 @@ impl Lister {
     ///
     /// Older query classes also return the 8.3 alias of every file, which NTFS
     /// has to look up separately. Not asking for it is measurably faster.
-    fn parse(&mut self, sink: &mut dyn FnMut(Listed<'_>)) {
+    fn parse(&mut self, dir: &Path, sink: &mut dyn FnMut(Listed<'_>)) {
         let words = &self.buffer;
         // Entries are 8-byte aligned, so every field sits in a known word.
         let word = |entry: usize, at: usize| words.get((entry + at) / 8).copied().unwrap_or(0);
@@ -149,12 +151,17 @@ impl Lister {
                 let flags = attributes::flags(attrs, tag);
                 // A junction is a leaf: it has no contents of its own.
                 let is_dir = attrs & FILE_ATTRIBUTE_DIRECTORY != 0 && !flags.contains(Flags::LINK);
+                let size = if is_dir { 0 } else { word(at, 0x28) };
+                let mut alloc = if is_dir { 0 } else { word(at, 0x30) };
+                if alloc == 0 && size > 0 && flags == Flags::default() {
+                    alloc = hidden_alloc(&dir.join(bytes_to_path(&self.utf8))).unwrap_or(0);
+                }
                 sink(Listed {
                     name: &self.utf8,
                     is_dir,
                     descend: is_dir,
-                    size: if is_dir { 0 } else { word(at, 0x28) },
-                    alloc: if is_dir { 0 } else { word(at, 0x30) },
+                    size,
+                    alloc,
                     // The listing does not say how many names a file has, so
                     // any file might have more than one.
                     file_id: if self.ids && !is_dir { word(at, 0x48) } else { 0 },
@@ -168,6 +175,26 @@ impl Lister {
             }
         }
     }
+}
+
+/// Space used by a file that appears to have contents but use no space.
+///
+/// Windows compresses many of its own programs into an alternate stream (see
+/// `compact /exe`). The main stream is then one big hole, and that is all a
+/// directory listing reports. Asking about the file itself gives the truth, but
+/// costs an open per file, so it is only done for files that look like this.
+fn hidden_alloc(path: &Path) -> Option<u64> {
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    let mut high = 0;
+    // SAFETY: the path is NUL-terminated and, like `high`, outlives the call.
+    // The other two functions only touch a per-thread error code. It has to be
+    // cleared first, because `INVALID_FILE_SIZE` is also a possible low half.
+    let (low, error) = unsafe {
+        SetLastError(NO_ERROR);
+        let low = GetCompressedFileSizeW(wide.as_ptr(), &mut high);
+        (low, GetLastError())
+    };
+    (low != INVALID_FILE_SIZE || error == NO_ERROR).then(|| u64::from(high) << 32 | u64::from(low))
 }
 
 fn push_utf8(units: impl Iterator<Item = u16>, out: &mut Vec<u8>) {

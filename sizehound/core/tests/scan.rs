@@ -133,6 +133,23 @@ fn junctions_are_not_followed() {
     assert!(tree.flags(link).contains(Flags::LINK) && !tree.is_dir(link));
 }
 
+#[cfg(windows)]
+#[test]
+fn programs_compressed_by_windows_are_not_free() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("program.exe");
+    fs::write(&path, b"easy to compress ".repeat(100_000)).unwrap();
+    let mut compact = std::process::Command::new("compact");
+    let done = compact.args(["/c", "/exe:xpress4k"]).arg(&path).output().unwrap();
+    if !done.status.success() {
+        return; // not NTFS
+    }
+    let tree = walk(tmp.path());
+    let file = find(&tree, "program.exe");
+    assert_eq!(tree.size(file), 1_700_000);
+    assert!((1..1_000_000).contains(&tree.alloc(file)), "{} bytes", tree.alloc(file));
+}
+
 #[test]
 fn bad_starting_points_are_errors() {
     let options = ScanOptions::default();

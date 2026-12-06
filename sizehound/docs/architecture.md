@@ -65,7 +65,9 @@ tend to hide the most work.
 
 On Windows, [`list_windows.rs`](../core/src/scan/list_windows.rs) asks the kernel for names, sizes,
 disk usage, timestamps and file ids for a whole batch of files per call. The standard library cannot
-report disk usage, and asking for each file separately would mean opening every one of them.
+report disk usage, and asking for each file separately would mean opening every one of them. The one
+exception is programs that Windows has compressed, which a listing claims use no space at all. Those
+are looked up one by one.
 
 ## Search
 
@@ -99,7 +101,7 @@ pixels per cell. Tests can therefore press keys and look at the resulting screen
 - **Treat all input as hostile.** That covers disk images and file names alike. Names are escaped
   before they are printed, so a file cannot send control codes to your terminal.
 - **`unsafe` only at the edge of the operating system.** The parser forbids it. The Windows lister
-  has two blocks, and each says why it is sound. CI rejects one without an explanation.
+  has three blocks, and each says why it is sound. CI rejects one without an explanation.
 - **Count what is really used.** Space on disk is the headline number, hard links count once, and
   links are never followed.
 

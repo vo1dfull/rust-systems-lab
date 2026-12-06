@@ -49,6 +49,9 @@ try {
 
     [IO.File]::WriteAllBytes("$drive\compressed.txt", [byte[]]::new(5MB))
     compact /c "$drive\compressed.txt" | Out-Null
+    # Windows stores these in an alternate stream, which a listing does not count.
+    Copy-Item "$env:WINDIR\System32\shell32.dll" "$drive\program.dll"
+    compact /c /exe:lzx "$drive\program.dll" | Out-Null
     New-Item -ItemType File "$drive\sparse" | Out-Null
     fsutil sparse setflag "$drive\sparse" | Out-Null
     fsutil file seteof "$drive\sparse" 100000000 | Out-Null
