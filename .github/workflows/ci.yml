@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable --no-self-update && rustup default stable && rustup component add clippy rustfmt
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo doc --workspace --no-deps --locked
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable --no-self-update
+      - run: rustup default stable
+      - run: rustup component add clippy
+      # Each platform compiles different code, so each gets its own lint pass.
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+
+  minimum-rust-version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install 1.88 --profile minimal
+      - run: cargo +1.88 check --workspace --locked
+
+  # The unit tests use images built by our own code, which could share our own
+  # misunderstandings. These two jobs use volumes written by somebody else.
+  ntfs-written-by-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y ntfs-3g
+      - run: cargo build --release --locked
+      - run: ci/ntfs-linux.sh target/release/sizehound
+      - name: Drive the interactive browser
+        run: python3 ci/tui_smoke.py target/release/sizehound .
+      - name: Totals match du
+        run: |
+          ours=$(target/release/sizehound . --backend walk 2>&1 >/dev/null | head -1)
+          theirs=$(du -s --block-size=1 . | cut -f1 | numfmt --to=iec-i --suffix=B --format=%.1f)
+          echo "sizehound: $ours"
+          echo "du:        $theirs"
+          target/release/sizehound top --dirs --json -n 100000 /usr/share 2>/dev/null > dirs.json
+          python3 - <<'PY'
+          import json, subprocess
+          ours = {d["path"]: d["allocated"] for d in json.load(open("dirs.json"))}
+          out = subprocess.run(["du", "--block-size=1", "/usr/share"], capture_output=True, text=True).stdout
+          theirs = {p: int(n) for n, p in (line.split("\t", 1) for line in out.splitlines())}
+          theirs.pop("/usr/share")
+          assert ours.keys() == theirs.keys(), ours.keys() ^ theirs.keys()
+          # Which directory a hard-linked file is charged to depends on the
+          # order of the walk, so allow the rare directory to differ.
+          different = [p for p in ours if ours[p] != theirs[p]]
+          print(f"{len(ours) - len(different)} of {len(ours)} directories match du exactly")
+          assert len(different) <= len(ours) // 100, different[:20]
+          PY
+
+  ntfs-written-by-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo build --release --locked
+      - run: ci/ntfs-windows.ps1 target/release/sizehound.exe
+        shell: pwsh

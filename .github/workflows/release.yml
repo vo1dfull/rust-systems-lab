@@ -1,0 +1,73 @@
+name: Release
+
+# Push a tag like v0.2.0 to publish binaries. On pull requests that touch this
+# file, everything is built but nothing is published.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: [.github/workflows/release.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { os: windows-latest, target: aarch64-pc-windows-msvc }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl }
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: macos-latest, target: x86_64-apple-darwin }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Link the C runtime statically so the .exe runs on a bare Windows.
+      RUSTFLAGS: ${{ contains(matrix.target, 'msvc') && '-C target-feature=+crt-static' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable --no-self-update && rustup default stable && rustup target add ${{ matrix.target }}
+      - run: cargo build --release --locked --package sizehound --target ${{ matrix.target }}
+      - name: Package
+        run: |
+          name=sizehound-${{ matrix.target }}
+          mkdir "$name"
+          cp LICENSE sizehound/README.md "$name/"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            cp target/${{ matrix.target }}/release/sizehound.exe "$name/"
+            7z a "$name.zip" "$name" >/dev/null
+          else
+            cp target/${{ matrix.target }}/release/sizehound "$name/"
+            tar czf "$name.tar.gz" "$name"
+          fi
+          ls -l sizehound-*.*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.target }}
+          path: |
+            sizehound-*.zip
+            sizehound-*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Check that the tag matches the version in Cargo.toml
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: cd dist && sha256sum sizehound-* | tee SHA256SUMS
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --title "sizehound $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
