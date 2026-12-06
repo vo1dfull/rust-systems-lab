@@ -1,0 +1,18 @@
+[package]
+name = "sizehound-ntfs"
+description = "Dependency-free, safe-Rust parser for the NTFS Master File Table"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# Builds small synthetic NTFS images in memory. Used by the test suites.
+testing = []
+
+[dev-dependencies]
+sizehound-ntfs = { path = ".", features = ["testing"] }
+
+[lints]
+workspace = true
