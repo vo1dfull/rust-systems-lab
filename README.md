@@ -18,7 +18,8 @@ More projects and experiments will be added here as they develop.
 
 ## Try it
 
-With [Rust](https://rustup.rs) installed:
+[Download sizehound](https://github.com/vo1dfull/rust-systems-lab/releases/latest) for Windows, macOS or Linux, or build it with
+[Rust](https://rustup.rs):
 
 ```sh
 git clone https://github.com/vo1dfull/rust-systems-lab

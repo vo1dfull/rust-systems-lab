@@ -18,7 +18,18 @@ index to maintain. **It never changes or deletes anything**, and there is no opt
 
 ## Install
 
-With [Rust](https://rustup.rs) 1.88 or newer:
+Download it, unpack it and run `sizehound` from a terminal. There is nothing to install.
+
+| System | Download |
+|--------|----------|
+| Windows | [most PCs](https://github.com/vo1dfull/rust-systems-lab/releases/latest/download/sizehound-x86_64-pc-windows-msvc.zip), [ARM](https://github.com/vo1dfull/rust-systems-lab/releases/latest/download/sizehound-aarch64-pc-windows-msvc.zip) |
+| macOS | [Apple silicon](https://github.com/vo1dfull/rust-systems-lab/releases/latest/download/sizehound-aarch64-apple-darwin.tar.gz), [Intel](https://github.com/vo1dfull/rust-systems-lab/releases/latest/download/sizehound-x86_64-apple-darwin.tar.gz) |
+| Linux | [x86-64](https://github.com/vo1dfull/rust-systems-lab/releases/latest/download/sizehound-x86_64-unknown-linux-musl.tar.gz) |
+
+The programs are not signed, so Windows and macOS may warn you about them. The
+[release page](https://github.com/vo1dfull/rust-systems-lab/releases/latest) has checksums.
+
+Or build it yourself with [Rust](https://rustup.rs) 1.88 or newer:
 
 ```sh
 cargo install --git https://github.com/vo1dfull/rust-systems-lab sizehound
