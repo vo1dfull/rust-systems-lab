@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = ["sizehound/ntfs", "sizehound/core", "sizehound/cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+repository = "https://github.com/vo1dfull/rust-systems-lab"
+
+[workspace.dependencies]
+sizehound-ntfs = { path = "sizehound/ntfs", version = "0.1.0" }
+sizehound-core = { path = "sizehound/core", version = "0.1.0" }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# `cargo build --profile profiling` keeps symbols for samply / perf / WPA.
+[profile.profiling]
+inherits = "release"
+strip = false
+debug = 1
+
+# Debug builds of the parser are painfully slow on million-file volumes.
+[profile.dev.package."*"]
+opt-level = 2
