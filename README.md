@@ -52,7 +52,7 @@ say exactly where to look.
 
 Understand the fundamentals. Write the code. Break things. Debug them. Build something useful.
 
----
+----
 
 *Learning Rust by building, experimenting, and going deeper.*
 
